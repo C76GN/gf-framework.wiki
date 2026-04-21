@@ -19,7 +19,7 @@ func _ready():
     Gf.register_utility(GFStorageUtility.new())
     Gf.register_utility(GFAssetUtility.new())
     
-    # 3. 注册业务逻辑统
+    # 3. 注册业务逻辑系统
     Gf.register_system(BattleSystem.new())
     Gf.register_system(QuestSystem.new())
     
@@ -55,7 +55,7 @@ func init() -> void:
 func async_init() -> void:
     # 异步加载完成后的处理
     # Godot 4 支持在返回 void 的函数内直接使用 await
-    await GF.get_utility(GFAssetUtility).load_assets_async(["res://data/tables.json"])
+    await Gf.get_utility(GFAssetUtility).load_assets_async(["res://data/tables.json"])
 ```
 - **执行顺序**：在所有 `init()` 执行完毕后，遍历所有的 `async_init()`。
 - **作用**：该函数返回 `void`。如果该模块有网络请求、本地 IO 读取、或者大批量资源异步加载等慢操作，可以在这里使用 `await` 等待其完成。
@@ -70,6 +70,60 @@ func ready() -> void:
 ```
 - **执行顺序**：在所有模块的 `async_init()` 均宣告结束后触发。
 - **作用**：这意味着当前整个游戏框架已完全挂载并且所有前置异步资源均已就位。此时模块可以安全地获取其他任何 `Model`、`System` 进行交叉调用与事件监听。
+
+---
+
+## 初始化后的动态注册
+
+自 `1.6.0` 起，如果架构已经完成 `Gf.init()`，之后再注册新的 `Model`、`System` 或 `Utility`，框架会为新模块自动补跑：
+
+```text
+init() -> async_init() -> ready()
+```
+
+这适合运行时加载关卡专属系统、DLC 模块、调试工具或临时玩法模块：
+
+```gdscript
+await Gf.init()
+
+var battle_system := BattleSystem.new()
+Gf.register_system(battle_system)
+# battle_system 会自动完成三阶段生命周期，随后参与 tick / physics_tick
+```
+
+如果你的动态模块在 `async_init()` 中等待了资源或网络流程，而调用点需要确认它已经完全 ready，可以直接使用底层架构方法并 `await`：
+
+```gdscript
+await Gf.get_architecture().register_utility_instance(RuntimeConfigProvider.new())
+```
+
+---
+
+## 别名注册与抽象获取
+
+有些项目会提供一个抽象适配器基类，例如：
+
+```gdscript
+class_name JSONConfigProvider
+extends GFConfigProvider
+```
+
+如果希望调用方只依赖 `GFConfigProvider`，可以注册时指定 alias：
+
+```gdscript
+Gf.register_utility_as(JSONConfigProvider.new(), GFConfigProvider)
+
+var configs := Gf.get_utility(GFConfigProvider) as GFConfigProvider
+```
+
+也可以先注册具体实现，再登记 alias：
+
+```gdscript
+Gf.register_utility(JSONConfigProvider.new())
+Gf.register_utility_alias(GFConfigProvider, JSONConfigProvider)
+```
+
+当未命中精确类型或 alias 时，框架会尝试寻找唯一的继承匹配；如果多个实例都继承同一个基类，会返回 `null` 并给出警告，此时应使用显式 alias 消除歧义。
 
 ---
 
@@ -97,7 +151,7 @@ func _ready() -> void:
     user_model.health.value_changed.connect(_on_health_changed)
     
     # 初始化视图
-    _on_health_changed(user_model.health.value)
+    _on_health_changed(user_model.health.get_value())
 
 func _on_health_changed(new_val: float) -> void:
     hp_bar.value = new_val
