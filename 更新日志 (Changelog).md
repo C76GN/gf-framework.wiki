@@ -16,6 +16,522 @@
 
 ---
 
+## [1.14.2] - 2026-04-28
+
+**版本概述**：聚焦文档与当前实现对齐、运行时边界行为收紧和测试覆盖补强，修复输入计时、数据绑定与原生 Signal 工具中的细小边缘问题，并补充多组刁钻边界测试。
+
+### 🔄 机制更改 (Changed)
+- **Utility Tick 文档语义对齐**：文档与源码注释统一说明 `GFArchitecture` 会调度 `GFSystem`，以及实现了 `tick()` / `physics_tick()` 的 `GFUtility`。
+- **注册示例异步一致性**：生命周期、战斗扩展等文档中的 `register_*()` 示例补充 `await`，避免动态注册时误以为三阶段生命周期已立即完成。
+- **命令执行语义澄清**：命令文档明确 `Gf.send_command()` 会先注入当前 `GFArchitecture` 再执行，直接 `execute()` 只适合完全不依赖框架访问的命令。
+- **工具箱示例修正**：`GFTimerUtility` 示例改为“逻辑时间”表述；`GFUIUtility` 示例区分同步加载场景 `push_panel()` 与已实例化节点 `push_panel_instance()`。
+- **生命周期文档旧 API 清理**：异步加载示例改用当前 `GFAssetUtility.load_async()`；简单事件监听示例改用 `Gf.listen_simple()`。
+- **表现动作示例修正**：`GFVisualAction` 示例改为在目标节点上调用 `target_card.create_tween()`。
+
+### 🐛 Bug 修复 (Fixed)
+- **输入工具负 delta 防护**：`GFInputUtility.tick()` 忽略小于等于 0 的 delta，避免输入缓冲和土狼时间被负 delta 反向延长。
+- **BindableProperty 多节点同回调绑定**：同一个 callable 绑定到多个 Node 时，任一节点退出不会提前断开其它节点仍在使用的 `value_changed` 连接。
+- **Signal 无效连接追踪**：`GFSignalUtility.connect_signal()` 在底层连接启动失败后会从追踪表移除该连接，避免无效连接残留到 owner 清理流程中。
+- **测试脚本警告清理**：修正 `test_gf_signal_utility.gd` 中未使用局部变量导致的 `UNUSED_VARIABLE` 警告。
+
+### ✅ 测试补强 (Tests)
+- **数据绑定边界**：覆盖同一 callable 绑定多个节点并随节点退出逐步解绑的行为。
+- **Signal 工具边界**：覆盖无效 callback 不进入追踪表，以及断开连接后 pending delayed callback 不再触发。
+- **输入与计时边界**：覆盖非正数缓冲时长、负 delta、0 秒定时器立即执行、无效定时器 callback、同帧多定时器执行顺序和 `dispose()` 清理。
+- **工厂生命周期边界**：覆盖 singleton 工厂错误类型不缓存、释放缓存重建，以及父级 singleton 工厂保持所属架构注入。
+- **Foundation 边界**：补充大数解析/除零/负数非整数幂、网格非法输入与阻塞寻路、紧凑格式化进位、负数小数分组、进度曲线 string override、非法指数倍率、负离线时长与零仓储上限等测试。
+
+### 🔌 API 变动说明 (API Changes)
+- 无公开 API 签名变更。
+- `GFInputUtility.tick(delta)` 对 `delta <= 0.0` 的行为收紧为不推进计时器。
+
+### 📘 升级指南 (Migration Guide)
+1. 旧项目无需迁移公开接口；如果有测试或调试脚本依赖负 delta 延长输入窗口，需要改为显式刷新缓冲/土狼时间。
+2. 文档示例中的注册流程请按 `await register_*()` 书写，尤其是在架构已初始化后的动态注册场景。
+3. 直接调用 `Command.execute()` 前请确认命令不依赖框架注入；需要访问 Model/System/Utility 时继续使用 `Gf.send_command()` 或架构工厂创建实例。
+
+### 📁 核心受影响文件 (Affected Files)
+- `addons/gf/core/bindable_property.gd`
+- `addons/gf/core/gf.gd`
+- `addons/gf/core/gf_architecture.gd`
+- `addons/gf/docs/wiki/01. 架构概览 (Architecture).md`
+- `addons/gf/docs/wiki/02. 生命周期与初始化 (Lifecycle).md`
+- `addons/gf/docs/wiki/03. 更新机制 (Update Loop).md`
+- `addons/gf/docs/wiki/06. 命令与查询 (Commands & Queries).md`
+- `addons/gf/docs/wiki/07. 高级扩展 (Advanced Extensions).md`
+- `addons/gf/docs/wiki/08. 实用工具箱 (Utility Toolkit).md`
+- `addons/gf/docs/wiki/10. 战斗扩展 (Combat Extension).md`
+- `addons/gf/utilities/gf_input_utility.gd`
+- `addons/gf/utilities/gf_signal_utility.gd`
+- `tests/gf_core/test_bindable_property.gd`
+- `tests/gf_core/test_gf_big_number.gd`
+- `tests/gf_core/test_gf_grid_math.gd`
+- `tests/gf_core/test_gf_input_utility.gd`
+- `tests/gf_core/test_gf_number_formatter.gd`
+- `tests/gf_core/test_gf_progression_math.gd`
+- `tests/gf_core/test_gf_signal_utility.gd`
+- `tests/gf_core/test_gf_singleton.gd`
+- `tests/gf_core/test_gf_timer_utility.gd`
+
+---
+
+## [1.14.1] - 2026-04-28
+
+**版本概述**：聚焦框架边界正确性、异步初始化一致性和高频路径性能，修复定点数长精度解析、项目 Installer 并发、能力依赖失败回滚、状态机重入和 Signal 空参数等边缘问题。
+
+### 🚀 新增特性 (Added)
+- **Model 自定义存档键**：`GFModel.get_save_key()` 可为运行时脚本或需要重命名兼容的 Model 提供稳定快照键。
+- **项目 Installer 状态信号**：`GFArchitecture.project_installers_finished` 可唤醒并发 `Gf.init()` 等待方。
+- **DebugOverlay 刷新间隔**：`GFDebugOverlayUtility.refresh_interval_seconds` 与 `set_refresh_interval()` 支持降低可见时的反射刷新频率。
+- **编辑器类型索引缓存**：`GFEditorTypeIndex.clear_cache()` 支持清理脚本与场景根脚本缓存。
+
+### 🔄 机制更改 (Changed)
+- **定点数除法精度**：`GFFixedDecimal` 大位移除法改为整数/十进制字符串路径，避免 float 精度损失。
+- **表现动作超时语义**：`GFVisualAction.with_signal_timeout()` 新增可选参数 `respect_time_scale`，默认让 Signal 超时跟随 `GFTimeUtility` 暂停与时间缩放。
+- **战斗系统迭代优化**：`GFCombatSystem` 处理 Buff 与技能 CD 时不再每帧复制数组。
+- **DebugOverlay 性能优化**：悬浮面板只在刷新间隔到期时重新反射 Model 数据。
+- **编辑器扫描复用**：`GFEditorTypeIndex` 复用已加载脚本和场景根脚本结果，减少重复同步加载。
+
+### 🐛 Bug 修复 (Fixed)
+- **Singleton 工厂缓存**：`GFBinding` 会丢弃已释放或排队释放的缓存实例，且不会缓存失败创建结果。
+- **工厂类型校验**：工厂返回对象必须继承或等于绑定脚本类型，避免错误实例进入缓存。
+- **项目 Installer 并发**：并发 `Gf.init()` 会等待正在运行的项目 Installer 完成，不再跳过未完成装配。
+- **NodeContext 异步生命周期**：`GFNodeContext` 在等待父架构、安装模块和初始化后会重新确认节点与架构仍有效。
+- **Signal trailing null**：`GFSignalConnection` 会根据声明参数数量保留显式发出的尾部 `null`。
+- **能力依赖回滚**：能力依赖链创建失败时，会撤销本轮自动创建且未被其他能力持有的依赖。
+- **节点状态重入**：`GFNodeStateGroup` 支持状态退出期间请求新切换，旧状态不会重复退出，最终目标以退出期请求为准。
+- **纯代码状态机重启**：`GFStateMachine.start()` 在已有当前状态时会先退出旧状态。
+- **长小数字符串解析**：`GFFixedDecimal.from_string()` 会先按目标精度解析和舍入，不再先钳制来源小数位。
+
+### 🔌 API 变动说明 (API Changes)
+- 新增 `GFModel.get_save_key() -> StringName`。
+- 新增 `GFArchitecture.project_installers_finished`。
+- 新增 `GFArchitecture.is_project_installers_running() -> bool`。
+- 新增 `GFArchitecture.begin_project_installers() -> bool`。
+- 新增 `GFArchitecture.finish_project_installers() -> void`。
+- 新增 `GFBinding.clear_cached_instance() -> void`。
+- 新增 `GFDebugOverlayUtility.refresh_interval_seconds: float`。
+- 新增 `GFDebugOverlayUtility.set_refresh_interval(seconds: float) -> void`。
+- 新增 `GFEditorTypeIndex.clear_cache() -> void`。
+- `GFVisualAction.with_signal_timeout(seconds: float, respect_time_scale: bool = true) -> GFVisualAction` 新增可选参数，旧调用保持兼容。
+
+### 📘 升级指南 (Migration Guide)
+1. 旧 `with_signal_timeout(seconds)` 调用无需迁移；如果希望超时继续使用真实时间，请改为 `with_signal_timeout(seconds, false)`。
+2. 使用运行时脚本 Model 或需要跨版本重命名存档键时，重写 `get_save_key()` 返回稳定 `StringName`。
+3. 如果项目依赖 DebugOverlay 每帧刷新，可将 `refresh_interval_seconds` 设置为 `0.0`。
+4. 工厂 provider 现在会校验返回对象脚本类型；如果之前返回了不匹配对象，需要修正 provider 或注册键。
+
+### 📁 核心受影响文件 (Affected Files)
+- `addons/gf/base/gf_model.gd`
+- `addons/gf/core/gf.gd`
+- `addons/gf/core/gf_architecture.gd`
+- `addons/gf/core/gf_binding.gd`
+- `addons/gf/core/gf_node_context.gd`
+- `addons/gf/editor/gf_editor_type_index.gd`
+- `addons/gf/extensions/action_queue/gf_visual_action.gd`
+- `addons/gf/extensions/capability/gf_capability_utility.gd`
+- `addons/gf/extensions/combat/gf_combat_system.gd`
+- `addons/gf/extensions/state_machine/gf_node_state_group.gd`
+- `addons/gf/extensions/state_machine/gf_state_machine.gd`
+- `addons/gf/foundation/numeric/gf_fixed_decimal.gd`
+- `addons/gf/utilities/gf_debug_overlay_utility.gd`
+- `addons/gf/utilities/gf_signal_connection.gd`
+- `addons/gf/utilities/gf_storage_utility.gd`
+- `tests/gf_core/test_gf_action_queue.gd`
+- `tests/gf_core/test_gf_capability_utility.gd`
+- `tests/gf_core/test_gf_fixed_decimal.gd`
+- `tests/gf_core/test_gf_model_serialization.gd`
+- `tests/gf_core/test_gf_node_state_machine.gd`
+- `tests/gf_core/test_gf_signal_utility.gd`
+- `tests/gf_core/test_gf_singleton.gd`
+- `tests/gf_core/test_gf_state_machine.gd`
+
+---
+
+## [1.14.0] - 2026-04-28
+
+**版本概述**：补强原生 Signal 连接、表现动作队列分流和场景树状态机能力，让 GF 在 UI、动画、角色控制器和临时表现流场景中具备更完整的框架级支持。
+
+### 🚀 新增特性 (Added)
+- **原生 Signal 工具**：新增 `GFSignalUtility` 与 `GFSignalConnection`，支持 owner 归属清理、安全断开、默认参数、`filter()` / `map()` / `delay()` / `debounce()` / `once()` 链式处理。
+- **命名动作队列**：`GFActionQueueSystem` 新增命名队列 API，可为战斗、对白、教程、临时 UI 等表现流创建互不阻塞的独立队列。
+- **节点绑定队列**：命名队列可绑定到节点生命周期，绑定节点释放后会取消当前动作并清空队列。
+- **跳过当前动作**：`GFActionQueueSystem.skip_current_action()` 可取消当前动作并继续消费后续队列。
+- **场景树状态机**：新增 `GFNodeStateMachine`、`GFNodeStateGroup` 与 `GFNodeState`，适合依赖动画、输入、碰撞或子节点引用的状态逻辑。
+- **节点状态模板**：编辑器菜单新增 `工具 > GF > 生成 NodeState` 与 `工具 > GF > 生成 NodeStateMachine`。
+
+### 🔄 机制更改 (Changed)
+- **表现队列分流**：默认队列保持兼容；命名队列作为可选分流能力，不改变已有 `enqueue()` / `push_front()` 行为。
+- **状态机职责分层**：纯代码 `GFStateMachine` 保持轻量逻辑状态职责；节点式状态机作为可选扩展承载场景树状态。
+- **节点状态自动重载**：节点式状态机与状态组会监听子节点加入，在 `ready` 后动态补充状态时自动重新加载。
+- **编辑器菜单收束**：GF 模板和代码生成入口集中到单个 `工具 > GF` 子菜单，减少对 Godot 工具菜单公共空间的占用。
+
+### 🐛 Bug 修复 (Fixed)
+- **节点状态机内部组生命周期**：内部状态组改为状态机的内部子节点，并在重新加载与退出树时显式清理，避免测试和运行期出现 orphan 节点。
+
+### 🔌 API 变动说明 (API Changes)
+- 新增 `GFSignalUtility`。
+- 新增 `GFSignalConnection`。
+- 新增 `GFActionQueueSystem.get_named_queue(queue_name: StringName) -> GFActionQueueSystem`。
+- 新增 `GFActionQueueSystem.get_linked_queue(queue_name: StringName, linked_node: Node) -> GFActionQueueSystem`。
+- 新增 `GFActionQueueSystem.bind_to_node(linked_node: Node) -> void`。
+- 新增 `GFActionQueueSystem.enqueue_to()` / `enqueue_fire_and_forget_to()` / `enqueue_parallel_to()`。
+- 新增 `GFActionQueueSystem.push_front_to()`。
+- 新增 `GFActionQueueSystem.clear_named_queue()` / `clear_all_named_queues()`。
+- 新增 `GFActionQueueSystem.skip_current_action() -> void`。
+- 新增 `GFNodeStateMachine`。
+- 新增 `GFNodeStateGroup`。
+- 新增 `GFNodeState`。
+
+### 📘 升级指南 (Migration Guide)
+1. 旧动作队列调用无需迁移；需要多条表现流互不阻塞时，再改用命名队列 API。
+2. 业务事件仍推荐使用 `TypeEventSystem`；Godot 节点信号、UI 信号和动画完成信号推荐使用 `GFSignalUtility`。
+3. 纯逻辑状态继续使用 `GFStateMachine`；依赖场景树节点引用的状态可改用 `GFNodeStateMachine`。
+4. 使用编辑器模板生成新节点状态后，只需继承 `_initialize()`、`_enter()`、`_exit()` 等 Hook 编写业务逻辑。
+
+### 📁 核心受影响文件 (Affected Files)
+- `README.md`
+- `addons/gf/extensions/action_queue/gf_action_queue_system.gd`
+- `addons/gf/extensions/state_machine/gf_node_state.gd`
+- `addons/gf/extensions/state_machine/gf_node_state_group.gd`
+- `addons/gf/extensions/state_machine/gf_node_state_machine.gd`
+- `addons/gf/plugin.cfg`
+- `addons/gf/plugin.gd`
+- `addons/gf/utilities/gf_signal_connection.gd`
+- `addons/gf/utilities/gf_signal_utility.gd`
+- `addons/gf/docs/wiki/07. 高级扩展 (Advanced Extensions).md`
+- `addons/gf/docs/wiki/08. 实用工具箱 (Utility Toolkit).md`
+- `tests/gf_core/test_gf_action_queue.gd`
+- `tests/gf_core/test_gf_node_state_machine.gd`
+- `tests/gf_core/test_gf_signal_utility.gd`
+
+---
+
+## [1.13.0] - 2026-04-27
+
+**版本概述**：强化能力组件的运行时正确性、编辑器体验与强类型访问，同时补充轻量交互流程、动态属性包、递归注入和日志过滤能力。
+
+### 🚀 新增特性 (Added)
+- **能力容器类型匹配**：Node 能力会根据 receiver 与能力节点类型创建 `Node` / `Node2D` / `Node3D` / `Control` 容器，保留空间变换与 UI 继承语义。
+- **能力依赖移除策略**：`GFCapabilityUtility.DependencyRemovalPolicy` 支持保留依赖或清理仅由主能力自动补齐且未显式添加的依赖。
+- **能力递归注入**：场景能力挂载时会递归向子节点注入当前架构。
+- **能力强类型访问器**：`GFAccessGenerator` 现在会为 `GFCapability` / `GFNodeCapability` 生成 `get/add/has/remove/if_has` helper。
+- **能力编辑器模板**：编辑器菜单新增 `GF/生成 Capability` 与 `GF/生成 NodeCapability`。
+- **能力 Inspector 属性编辑**：目标节点 Inspector 的 `GF Capabilities` 区域可直接显示并编辑能力导出属性。
+- **动态属性包能力**：新增 `GFPropertyBagCapability`，提供少量运行时键值的轻量存取能力。
+- **交互流程入口**：新增 `GFInteractions` 与 `GFInteractionFlow`，用于创建链式交互上下文并把上下文传入命令或事件。
+- **显式注入 API**：`GFArchitecture`、`Gf` 与 `GFNodeContext` 新增 `inject_object()` 与 `inject_node_tree()`。
+- **日志过滤与延迟消息**：`GFLogUtility` 新增 `min_level` 与 `debug_lazy()` / `info_lazy()` / `warn_lazy()` / `error_lazy()` / `fatal_lazy()`。
+
+### 🔄 机制更改 (Changed)
+- **编辑器类型扫描复用**：新增 `GFEditorTypeIndex`，供编辑器工具复用脚本与能力场景查询逻辑。
+- **能力场景挂载更稳健**：能力容器仍复用 `GFCapabilityContainer` 行为脚本，旧场景中的普通容器保持兼容。
+- **访问器生成范围扩大**：生成的 `GFAccess` 包含能力操作入口，减少 `GFCapabilityUtility` 手写样板。
+
+### 🔌 API 变动说明 (API Changes)
+- 新增 `GFCapability.get_dependency_removal_policy() -> int`。
+- 新增 `GFNodeCapability.get_dependency_removal_policy() -> int`。
+- 新增 `GFCapabilityUtility.DependencyRemovalPolicy`。
+- 新增 `GFCapabilityUtility.add_required_capability(receiver: Object, capability_type: Script, provider: Variant = null) -> Object`。
+- 新增 `GFArchitecture.inject_object(instance: Object) -> void`。
+- 新增 `GFArchitecture.inject_node_tree(node: Node) -> void`。
+- 新增 `Gf.inject_object(instance: Object) -> void`。
+- 新增 `Gf.inject_node_tree(node: Node) -> void`。
+- 新增 `GFNodeContext.inject_object(instance: Object) -> void`。
+- 新增 `GFNodeContext.inject_node_tree(node: Node) -> void`。
+- 新增 `GFPropertyBagCapability`。
+- 新增 `GFInteractions`。
+- 新增 `GFInteractionFlow`。
+- 新增 `GFLogUtility.min_level: int`。
+- 新增 `GFLogUtility.debug_lazy()` / `info_lazy()` / `warn_lazy()` / `error_lazy()` / `fatal_lazy()`。
+
+### 📘 升级指南 (Migration Guide)
+1. 旧能力组件无需迁移；默认依赖移除策略仍是保留依赖。
+2. 如果希望移除主能力时同步清理自动补齐依赖，请重写 `get_dependency_removal_policy()` 并返回 `REMOVE_AUTO_DEPENDENCIES`。
+3. 如果项目使用 `Node2D`、`Node3D` 或 `Control` 能力，建议回归检查场景层级；新容器会保留对应类型继承，通常无需业务代码调整。
+4. 需要高频日志时，建议设置 `min_level` 并使用 lazy 日志方法，避免被过滤日志仍构造复杂字符串。
+5. 重新运行 `GF/生成强类型访问器` 后，可直接使用生成的能力 helper。
+
+### 📁 核心受影响文件 (Affected Files)
+- `README.md`
+- `addons/gf/core/gf.gd`
+- `addons/gf/core/gf_architecture.gd`
+- `addons/gf/core/gf_node_context.gd`
+- `addons/gf/editor/gf_access_generator.gd`
+- `addons/gf/editor/gf_capability_inspector_plugin.gd`
+- `addons/gf/editor/gf_editor_type_index.gd`
+- `addons/gf/extensions/capability/gf_capability.gd`
+- `addons/gf/extensions/capability/gf_capability_utility.gd`
+- `addons/gf/extensions/capability/gf_node_capability.gd`
+- `addons/gf/extensions/capability/gf_property_bag_capability.gd`
+- `addons/gf/extensions/interaction/gf_interaction_flow.gd`
+- `addons/gf/extensions/interaction/gf_interactions.gd`
+- `addons/gf/plugin.cfg`
+- `addons/gf/plugin.gd`
+- `addons/gf/utilities/gf_log_utility.gd`
+- `addons/gf/docs/wiki/08. 实用工具箱 (Utility Toolkit).md`
+- `addons/gf/docs/wiki/12. 能力组件 (Capabilities).md`
+- `tests/gf_core/test_gf_access_generator.gd`
+- `tests/gf_core/test_gf_capability_utility.gd`
+- `tests/gf_core/test_gf_log_utility.gd`
+
+---
+
+## [1.12.0] - 2026-04-27
+
+**版本概述**：聚焦框架边界稳定性与异步生命周期一致性，修复事件派发、NodeContext、能力挂载、动作取消、对象池预热和战斗 Buff 刷新中的边缘问题，并补充对应回归测试。
+
+### 🚀 新增特性 (Added)
+- **BindableProperty 直觉属性访问**：`BindableProperty` 新增 `value` 属性，读写语义与 `get_value()` / `set_value()` 保持一致。
+- **对象池容量控制**：`GFObjectPoolUtility` 新增 `max_available_per_scene`，可限制每个 `PackedScene` 在池内保留的可用节点数量。
+
+### 🔄 机制更改 (Changed)
+- **项目 Installer 异步装配**：`Gf.init()` / `set_architecture()` 现在会等待项目 Installer 的 `install()` 与 `install_bindings()` 完成后再启动架构生命周期。
+- **Scoped 上下文初始化顺序**：子 `GFNodeContext` 初始化前会等待父级架构 ready，避免子模块早于父架构进入 ready。
+- **资源与场景加载轮询语义**：`GFAssetUtility` 与 `GFSceneUtility` 默认设置 `ignore_pause = true`，明确资源轮询不应被全局暂停语义阻断。
+- **确定性分支随机种子**：`GFSeedUtility.get_branched_rng()` 改用稳定 FNV-1a 派生种子，避免依赖 Godot 内置 `hash()`。
+- **Buff 刷新语义补强**：重复 Buff 刷新会同步新的 `duration` / `time_left`，并在 `max_stacks > 1` 时增加层数但不超过上限。
+
+### 🐛 Bug 修复 (Fixed)
+- **事件 owner 派发期注销边界**：`TypeEventSystem.unregister_owner()` 在事件派发中不再直接修改 listener 数组，而是登记 pending remove，避免复杂嵌套派发下顺序不稳定。
+- **Controller 悬挂监听**：`GFController._exit_tree()` 会主动注销 owner-bound 事件监听，减少临时 UI 节点销毁后的延迟清理。
+- **能力场景实例泄漏**：`GFCapabilityUtility.add_scene_capability()` 在注册失败或被重复能力忽略时会释放新实例；`PackedScene` provider 依赖失败时也会释放已创建能力。
+- **动作组取消不完整**：`GFVisualActionGroup.cancel()` 会递归取消子动作；内置 Tween 动作会 kill 当前 Tween。
+- **对象池异步预热生命周期**：`GFObjectPoolUtility.prewarm_async()` 在 Utility dispose 后会停止后续批次，避免清空池后继续实例化。
+- **Quest 深层 payload 防护**：`GFQuestUtility` 对 `payload.amount` 设置嵌套深度上限，并在派发任务列表前复制数组，避免回调中修改监听任务影响当前迭代。
+- **Combat 集合迭代防护**：`GFCombatSystem` 处理 Buff 与 Skill 时迭代副本，避免 `on_tick()` 或 `skill.update()` 间接修改集合造成遍历风险。
+- **状态机 exit 嵌套切换**：`GFStateMachine` 在 `exit()` 中再次请求切换时会合并到当前切换，避免旧状态重复 exit 或外层目标覆盖最终状态。
+- **存档槽位假阳性**：`GFStorageUtility.has_slot()` 现在要求数据文件和元数据文件同时存在。
+
+### 🔌 API 变动说明 (API Changes)
+- 新增 `BindableProperty.value: Variant`。
+- 新增 `GFObjectPoolUtility.max_available_per_scene: int`，默认为 `0` 表示不限制。
+- `Gf.init()` / `Gf.set_architecture()` 会等待异步 Installer 钩子，旧调用方式保持不变。
+- `GFStorageUtility.has_slot()` 判断更严格；孤立 metadata 文件不再被视为有效槽位。
+
+### 📘 升级指南 (Migration Guide)
+1. 旧的 `get_value()` / `set_value()` 调用无需迁移；新项目可直接使用 `prop.value`。
+2. 如果项目依赖 `has_slot()` 只检查 metadata 的旧行为，请改为显式调用 `load_slot_meta()`，或补齐对应的数据文件。
+3. 如果自定义 `GFVisualAction` 持有 Tween、AnimationPlayer 或外部异步句柄，建议重写 `cancel()` 同步停止底层表现。
+4. 如果对象池存在波峰后长期占用大量节点，可设置 `max_available_per_scene` 控制保留容量。
+
+### 📁 核心受影响文件 (Affected Files)
+- `addons/gf/base/gf_controller.gd`
+- `addons/gf/core/bindable_property.gd`
+- `addons/gf/core/gf.gd`
+- `addons/gf/core/gf_architecture.gd`
+- `addons/gf/core/gf_node_context.gd`
+- `addons/gf/core/type_event_system.gd`
+- `addons/gf/extensions/action_queue/gf_flash_action.gd`
+- `addons/gf/extensions/action_queue/gf_move_tween_action.gd`
+- `addons/gf/extensions/action_queue/gf_visual_action_group.gd`
+- `addons/gf/extensions/capability/gf_capability_utility.gd`
+- `addons/gf/extensions/combat/gf_buff.gd`
+- `addons/gf/extensions/combat/gf_combat_system.gd`
+- `addons/gf/extensions/state_machine/gf_state_machine.gd`
+- `addons/gf/utilities/gf_asset_utility.gd`
+- `addons/gf/utilities/gf_object_pool_utility.gd`
+- `addons/gf/utilities/gf_quest_utility.gd`
+- `addons/gf/utilities/gf_scene_utility.gd`
+- `addons/gf/utilities/gf_seed_utility.gd`
+- `addons/gf/utilities/gf_storage_utility.gd`
+- `addons/gf/plugin.cfg`
+- `tests/gf_core/test_bindable_property.gd`
+- `tests/gf_core/test_gf_action_queue.gd`
+- `tests/gf_core/test_gf_capability_utility.gd`
+- `tests/gf_core/test_gf_combat_extension.gd`
+- `tests/gf_core/test_gf_object_pool_utility.gd`
+- `tests/gf_core/test_gf_quest_utility.gd`
+- `tests/gf_core/test_gf_singleton.gd`
+- `tests/gf_core/test_gf_state_machine.gd`
+- `tests/gf_core/test_gf_storage_utility.gd`
+- `tests/gf_core/test_type_event_system.gd`
+
+---
+
+## [1.11.0] - 2026-04-27
+
+**版本概述**：强化 Capability 的编辑器接入、运行时启停和查询能力，并补充轻量交互上下文与 SFX 并发上限控制，让局部对象组合更适合中大型项目使用。
+
+### 🚀 新增特性 (Added)
+- **节点能力基类**：新增 `GFNodeCapability`，适合需要碰撞、输入、动画或子节点引用的场景能力。
+- **能力 Inspector**：启用插件后，选中普通 `Node` 可在 Inspector 中添加、启停、编辑和移除 `GFNodeCapability` 能力脚本或能力场景。
+- **能力启停 API**：`GFCapabilityUtility` 新增 `set_capability_active()`、`is_capability_active()` 和 `capability_active_changed` 信号。
+- **能力反向索引**：新增 `get_receivers_with()` 与 `get_capabilities()`，支持按能力类型查询 receiver 和能力实例。
+- **能力分组查询**：新增 receiver 分组 API，支持 `add_receiver_to_group()`、`get_receivers_in_group_with()` 等轻量索引能力。
+- **交互上下文**：新增 `GFInteractionContext`，用于在命令、事件或能力方法之间传递 sender、target、payload 和分组名。
+- **SFX 并发控制**：`GFAudioUtility` 新增 `max_sfx_players` 与 `SFXOverflowPolicy`，支持跳过新请求或停止最早 SFX。
+
+### 🔄 机制更改 (Changed)
+- **Node 能力停用语义**：通过 `GFCapabilityUtility.set_capability_active()` 停用 Node 能力时，会临时禁用能力节点树的 `process_mode`，重新启用时恢复原状态。
+- **能力挂载自动索引**：能力注册、移除和失效清理会同步维护反向索引，查询路径会自动清理已释放 receiver。
+- **插件编辑器工具扩展**：`addons/gf/plugin.gd` 会注册 GF Capability Inspector，并在插件禁用时清理对应 Inspector 插件。
+
+### 🔌 API 变动说明 (API Changes)
+- 新增 `GFNodeCapability`。
+- 新增 `GFInteractionContext`。
+- 新增 `GFCapability.active: bool`。
+- 新增 `GFCapability.on_gf_capability_active_changed(receiver: Object, active: bool) -> void`。
+- 新增 `GFCapabilityUtility.capability_active_changed(receiver, capability_type, capability, active)`。
+- 新增 `GFCapabilityUtility.set_capability_active(receiver: Object, capability_type: Script, active: bool) -> void`。
+- 新增 `GFCapabilityUtility.is_capability_active(receiver: Object, capability_type: Script) -> bool`。
+- 新增 `GFCapabilityUtility.get_receivers_with(capability_type: Script, include_subclasses: bool = true) -> Array[Object]`。
+- 新增 `GFCapabilityUtility.get_capabilities(capability_type: Script, include_subclasses: bool = true) -> Array[Object]`。
+- 新增 `GFCapabilityUtility.add_receiver_to_group(receiver: Object, group_name: StringName) -> void`。
+- 新增 `GFCapabilityUtility.remove_receiver_from_group(receiver: Object, group_name: StringName) -> void`。
+- 新增 `GFCapabilityUtility.get_receiver_groups(receiver: Object) -> Array[StringName]`。
+- 新增 `GFCapabilityUtility.get_receivers_in_group(group_name: StringName) -> Array[Object]`。
+- 新增 `GFCapabilityUtility.get_receivers_in_group_with(group_name: StringName, capability_type: Script, include_subclasses: bool = true) -> Array[Object]`。
+- 新增 `GFCapabilityUtility.clear_receiver_groups(receiver: Object) -> void`。
+- 新增 `GFAudioUtility.SFXOverflowPolicy`、`max_sfx_players` 与 `sfx_overflow_policy`。
+
+### 📘 升级指南 (Migration Guide)
+1. 旧的 `GFCapability` 用法保持兼容；需要编辑器添加和场景节点能力时，推荐新建脚本继承 `GFNodeCapability`。
+2. 需要临时关闭能力时，优先调用 `set_capability_active()`，不要只手动改 `active` 字段。
+3. 需要范围索敌、交互候选或 UI 选择列表时，可以用 `get_receivers_with()` 和分组查询替代业务层手写索引。
+4. 如果项目有大量短促 SFX，建议设置 `max_sfx_players`，并按听感选择 `SKIP_NEW` 或 `STOP_OLDEST`。
+
+### 📁 核心受影响文件 (Affected Files)
+- `README.md`
+- `addons/gf/editor/gf_capability_inspector_plugin.gd`
+- `addons/gf/extensions/capability/gf_capability.gd`
+- `addons/gf/extensions/capability/gf_capability_utility.gd`
+- `addons/gf/extensions/capability/gf_node_capability.gd`
+- `addons/gf/extensions/interaction/gf_interaction_context.gd`
+- `addons/gf/plugin.cfg`
+- `addons/gf/plugin.gd`
+- `addons/gf/utilities/gf_audio_utility.gd`
+- `addons/gf/docs/wiki/08. 实用工具箱 (Utility Toolkit).md`
+- `addons/gf/docs/wiki/12. 能力组件 (Capabilities).md`
+- `tests/gf_core/test_gf_audio_utility.gd`
+- `tests/gf_core/test_gf_capability_utility.gd`
+
+---
+
+## [1.10.0] - 2026-04-27
+
+**版本概述**：新增 GF 原生 Capability 扩展和强类型访问器生成器，让对象局部能力组合与 IDE 补全更加稳定，同时保持核心架构显式分层、可选接入与 scoped 架构兼容。
+
+### 🚀 新增特性 (Added)
+- **对象能力组件系统**：新增 `GFCapability`、`GFCapabilityUtility` 与 `GFCapabilityContainer`，支持为任意 `Object` / `Node` 挂载、查询、移除能力组件。
+- **显式能力依赖**：能力可实现 `get_required_capabilities() -> Array[Script]` 声明依赖，挂载时自动补齐并检测循环依赖。
+- **Node 能力容器**：Node 能力会自动挂入 receiver 下的 `GFCapabilityContainer`；场景中的容器子节点也可自动注册为父节点能力。
+- **能力生命周期 Hook**：能力可实现 `on_gf_capability_added(receiver)`、`on_gf_capability_removed(receiver)` 与 `inject_dependencies(architecture)`。
+- **强类型访问器生成器**：新增 `GFAccessGenerator`，编辑器菜单 `GF/生成强类型访问器` 会生成 `GFAccess` helper。
+- **访问器输出设置**：新增项目设置 `gf/codegen/access_output_path`，默认输出到 `res://gf/generated/gf_access.gd`。
+- **工厂存在性查询**：`GFArchitecture` 与 `Gf` 新增 `has_factory(script_cls)`，用于无副作用地判断短生命周期对象工厂是否存在。
+
+### 🔄 机制更改 (Changed)
+- **能力组合收敛为扩展层**：能力组合进入 `extensions/capability`，不改变 `GFArchitecture` 的 Model/System/Utility 注册语义。
+- **Command / Query 生成创建策略**：生成的 `GFAccess.create_*()` 会优先走架构工厂；没有工厂时回退到脚本 `new()` 并注入当前架构。
+- **插件菜单扩展**：`addons/gf/plugin.gd` 新增强类型访问器生成菜单，并确保 codegen 项目设置存在。
+
+### 🔌 API 变动说明 (API Changes)
+- 新增 `GFCapability`。
+- 新增 `GFCapabilityUtility.has_capability(receiver, capability_type) -> bool`。
+- 新增 `GFCapabilityUtility.get_capability(receiver, capability_type) -> Object`。
+- 新增 `GFCapabilityUtility.add_capability(receiver, capability_type, provider = null) -> Object`。
+- 新增 `GFCapabilityUtility.add_capability_instance(receiver, capability, as_type = null) -> Object`。
+- 新增 `GFCapabilityUtility.add_scene_capability(receiver, scene, as_type = null) -> Object`。
+- 新增 `GFCapabilityUtility.remove_capability(receiver, capability_type) -> void`。
+- 新增 `GFCapabilityUtility.clear_capabilities(receiver) -> void`。
+- 新增 `GFCapabilityContainer`。
+- 新增 `GFAccessGenerator.generate(output_path = DEFAULT_OUTPUT_PATH) -> Error`。
+- 新增 `GFArchitecture.has_factory(script_cls: Script) -> bool`。
+- 新增 `Gf.has_factory(script_cls: Script) -> bool`。
+
+### 📘 升级指南 (Migration Guide)
+1. 旧项目无需迁移；Capability 是可选扩展，只有注册 `GFCapabilityUtility` 后才启用。
+2. 需要复用对象局部行为时，优先将能力实现为 `GFCapability` 或带 Hook 的 Node，而不是继续扩大实体脚本。
+3. 大型项目可在提交前运行 `GF/生成强类型访问器`，把生成的 `GFAccess` 一并提交，提升调用点补全质量。
+4. 如果 Command / Query 必须通过自定义工厂创建，请继续在架构中注册工厂；生成访问器会优先使用该工厂。
+
+### 📁 核心受影响文件 (Affected Files)
+- `README.md`
+- `addons/gf/core/gf.gd`
+- `addons/gf/core/gf_architecture.gd`
+- `addons/gf/editor/gf_access_generator.gd`
+- `addons/gf/extensions/capability/gf_capability.gd`
+- `addons/gf/extensions/capability/gf_capability_container.gd`
+- `addons/gf/extensions/capability/gf_capability_utility.gd`
+- `addons/gf/plugin.cfg`
+- `addons/gf/plugin.gd`
+- `addons/gf/docs/wiki/12. 能力组件 (Capabilities).md`
+- `addons/gf/docs/wiki/Home.md`
+- `addons/gf/docs/wiki/_Sidebar.md`
+- `tests/gf_core/test_gf_access_generator.gd`
+- `tests/gf_core/test_gf_capability_utility.gd`
+- `tests/gf_core/test_gf_singleton.gd`
+
+---
+
+## [1.9.3] - 2026-04-27
+
+**版本概述**：聚焦生命周期边界、异步取消与资源类型一致性，修复动态注册、队列等待、战斗清理、命令历史和数值格式化中的边缘问题，并补充对应回归测试。
+
+### 🚀 新增特性 (Added)
+- **动作队列当前动作取消**：`GFVisualAction` 新增 `cancel()`，`GFVisualActionGroup` 会通过执行序号停止内部等待。
+- **命令历史异步超时**：`GFCommandHistoryUtility` 新增 `async_timeout_seconds`，避免异步命令 Signal 丢失后永久锁住历史操作。
+- **音频总线常量与回退**：`GFAudioUtility` 新增 `BGM_BUS_NAME` / `SFX_BUS_NAME` 常量，缺少对应总线时自动回退 `Master` 并提示。
+
+### 🔄 机制更改 (Changed)
+- **Tick 只驱动 ready 模块**：`GFArchitecture.tick()` / `physics_tick()` 现在只驱动生命周期已到阶段三的模块，避免动态注册慢初始化对象提前参与帧循环。
+- **失效 alias 不再遮蔽回退**：本地 alias 指向未注册目标时，查询会继续走 assignable 查询与父架构回退。
+- **资源 pending 保留 type_hint**：`GFAssetUtility` 的 pending 请求会记录 `type_hint`；同一路径不同类型提示的并发请求会被拒绝并回调 `null`。
+- **NodeContext 等待改用生命周期信号**：`GFNodeContext.wait_until_ready()` 不再逐帧轮询，而是等待架构初始化完成信号。
+- **任务 float 进度四舍五入**：`GFQuestUtility` 对 float 或字典中的 float `amount` 使用四舍五入，避免静默截断。
+
+### 🐛 Bug 修复 (Fixed)
+- **UI 入栈失败后下层面板不可见**：修复 `GFUIUtility` 的 `config_callback` 销毁新面板时，旧栈顶未恢复显示的问题。
+- **动作队列清空仍卡在当前等待**：`GFActionQueueSystem.clear_queue(true)` 现在会取消当前等待并丢弃后续动作。
+- **战斗系统释放未清理效果**：`GFCombatSystem.dispose()` 会移除存活实体上的 Buff 效果、断开技能信号并清空索引；已释放实体清理不再触发 typed Object 错误。
+- **命令历史缺少架构注入与取消**：历史执行、撤销、重做和反序列化恢复的命令会注入当前架构；dispose 会取消等待中的异步操作。
+- **科学计数法尾数进位错误**：`GFBigNumber.to_scientific_string()` 在尾数舍入到 10 时会正确进位指数。
+- **定点数大位移除法错误缩放**：`GFFixedDecimal.divide()` 对超过整数缩放安全上限的正位移使用浮点兜底并钳制溢出，不再把缩放位数截断成错误结果。
+- **定点数转大数重复加载脚本**：`GFFixedDecimal.to_big_number()` 改为预加载脚本引用。
+
+### 🔌 API 变动说明 (API Changes)
+- 新增 `GFVisualAction.cancel() -> void`。
+- 新增 `GFCommandHistoryUtility.async_timeout_seconds: float`。
+- 新增 `GFAudioUtility.BGM_BUS_NAME` 与 `GFAudioUtility.SFX_BUS_NAME`。
+- `GFActionQueueSystem.clear_queue(stop_current: bool = false)` 新增可选参数，旧调用保持兼容。
+- `GFAssetUtility.is_loading(path: String, type_hint: String = "")` 新增可选参数，旧调用保持兼容。
+- `GFAssetUtility.cancel(path: String, type_hint: String = "")` 新增可选参数，旧调用保持兼容。
+
+### 📘 升级指南 (Migration Guide)
+1. 旧的 `clear_queue()`、`is_loading(path)` 与 `cancel(path)` 调用无需改动；需要终止当前等待动作时改用 `clear_queue(true)`。
+2. 如果项目没有配置 `BGM` / `SFX` 音频总线，`GFAudioUtility` 会回退到 `Master`；正式项目建议在 Audio Bus Layout 中补齐对应总线。
+3. 如果同一路径需要以不同 `type_hint` 加载，请等待前一个请求结束后再发起新请求，或统一调用方的类型提示。
+
+### 📁 核心受影响文件 (Affected Files)
+- `addons/gf/core/gf_architecture.gd`
+- `addons/gf/core/gf_node_context.gd`
+- `addons/gf/extensions/action_queue/gf_action_queue_system.gd`
+- `addons/gf/extensions/action_queue/gf_visual_action.gd`
+- `addons/gf/extensions/action_queue/gf_visual_action_group.gd`
+- `addons/gf/extensions/combat/gf_combat_system.gd`
+- `addons/gf/extensions/state_machine/gf_state_machine.gd`
+- `addons/gf/foundation/numeric/gf_big_number.gd`
+- `addons/gf/foundation/numeric/gf_fixed_decimal.gd`
+- `addons/gf/utilities/gf_asset_utility.gd`
+- `addons/gf/utilities/gf_audio_utility.gd`
+- `addons/gf/utilities/gf_command_history_utility.gd`
+- `addons/gf/utilities/gf_quest_utility.gd`
+- `addons/gf/utilities/gf_ui_utility.gd`
+- `addons/gf/plugin.cfg`
+- `tests/gf_core/test_gf_action_queue.gd`
+- `tests/gf_core/test_gf_asset_utility.gd`
+- `tests/gf_core/test_gf_big_number.gd`
+- `tests/gf_core/test_gf_combat_extension.gd`
+- `tests/gf_core/test_gf_command_history_utility.gd`
+- `tests/gf_core/test_gf_fixed_decimal.gd`
+- `tests/gf_core/test_gf_quest_utility.gd`
+- `tests/gf_core/test_gf_singleton.gd`
+- `tests/gf_core/test_gf_state_machine.gd`
+- `tests/gf_core/test_gf_ui_utility.gd`
+
+---
+
 ## [1.9.2] - 2026-04-27
 
 **版本概述**：聚焦 Scoped 架构隔离、运行时空值防御与高频路径性能，修复局部上下文被全局 `Gf` 绕过的依赖解析问题，并补强对象池、动作队列、日志、资源缓存与定点数边界稳定性。
