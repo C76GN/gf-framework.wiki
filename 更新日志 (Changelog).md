@@ -18,146 +18,278 @@
 
 ## 维护策略
 
-本页面只保留最近三个大版本线的更新记录，当前保留 `1.30.x`、`1.29.x` 与 `1.28.x`。更早版本的完整历史请通过 Git 历史或 GitHub Releases 查询，避免 Wiki 页面随着每次发布持续膨胀。
+本页面只保留最近三个大版本线的更新记录，当前保留 `1.34.x`、`1.33.x` 与 `1.32.x`。更早版本的完整历史请通过 Git 历史或 GitHub Releases 查询，避免 Wiki 页面随着每次发布持续膨胀。
 
 ---
 
-## [1.30.0] - 2026-05-08
+## [2.0.0] - 2026-05-10
 
-**版本概述**：融合通用运行时工具增强，补齐信号链式操作、音频事件集合、任务队列、任务生命周期、交互检测桥接、场景后台激活和构建元数据辅助。
-
-### 🚀 新增特性 (Added)
-- 新增 `GFJob` 与 `GFJobQueueUtility`，提供通用等待/执行/完成/失败/取消任务状态、进度更新、队列暂停和调试快照。
-- `GFSignalConnection` 新增 `throttle()`、`skip()`、`take()`、`first()`、`scan()` 与 `start_with()`；`GFSignalUtility` 新增 `connect_any()` 与 `disconnect_connections()`。
-- `GFAudioClip` 新增候选权重和 pitch 随机范围；`GFAudioBank` 支持同一 ID 多候选、权重抽取与分层 ID 回退；`GFAudioUtility` 新增注册音频集合、事件式 BGM/环境音/SFX 播放和 2D/3D 空间 SFX 播放入口。
-- `GFQuestUtility` 新增可用/接取/完成/取消生命周期、完成阻塞器、状态查询、任务报告和调试快照。
-- `GFSceneUtility` 新增 `begin_background_scene_load()`、`activate_background_scene()` 与 `get_background_scene_params()`，用于后台预加载后延迟激活。
-- `GFInteractionSensor` 新增 RayCast2D/RayCast3D/Area2D/Area3D 到交互接收器的通用桥接方法。
-- `GFInputRemapConfig` 新增 `to_dict()`、`apply_dict()`、`from_dict()` 与 `duplicate_config()`，用于保存、恢复和复制运行时改键覆盖与显式解绑。
-- `GFBuildInfo` 新增 `tag`、`commit_count`、`is_dirty` 字段，以及可选 Git 元数据采集和写入 ProjectSettings 的静态辅助方法。
-- `GFSceneSignalAudit` 新增 `build_signal_graph(root, options)`，可生成运行中节点树的信号连接图快照。
+**版本概述**：GF 2.0.0 破坏性清理版本，移除已经影响默认行为清晰度的 1.x 兼容层，并把安全、校验和命名一致性作为新的默认约束。
 
 ### 🔄 机制更改 (Changed)
-- `GFAudioUtility.play_*_from_bank()` 会使用 `GFAudioBank.get_clip_with_fallback()`，旧的单片段 bank 仍保持兼容。
-- `GFSceneUtility.get_scene_cache_debug_snapshot()` 新增 `background.paths` 字段。
-
-### 🔌 API 变动说明 (API Changes)
-- 新增 API 均为向后兼容；旧调用保持有效。
-- `GFBuildInfo.to_dict()` / `apply_dict()` 返回和读取的字典新增 `tag`、`commit_count` 与 `is_dirty` 字段。
-- `GFInputRemapConfig.to_dict()` 输出的是适合持久化的覆盖字典，不会包含默认输入上下文绑定。
-
-### 📘 升级指南 (Migration Guide)
-- 旧项目无需迁移；单片段 `GFAudioBank`、`start_quest()`、`load_scene_async()` 和现有 Signal 连接代码保持原语义。
-- 需要保存改键时，把 `GFInputRemapConfig.to_dict()` 放进项目自己的设置或存档，再用 `from_dict()` 恢复。
-- 新的任务队列只管理状态和报告，不会替项目取消外部线程、下载或长任务；取消语义应由业务处理器自行响应。
-
-### 📁 核心受影响文件 (Affected Files)
-- `addons/gf/utilities/gf_signal_utility.gd`
-- `addons/gf/utilities/gf_signal_connection.gd`
-- `addons/gf/utilities/gf_audio_clip.gd`
-- `addons/gf/utilities/gf_audio_bank.gd`
-- `addons/gf/utilities/gf_audio_utility.gd`
-- `addons/gf/utilities/gf_job.gd`
-- `addons/gf/utilities/gf_job_queue_utility.gd`
-- `addons/gf/utilities/gf_quest_utility.gd`
-- `addons/gf/utilities/gf_scene_utility.gd`
-- `addons/gf/utilities/gf_build_info.gd`
-- `addons/gf/input/gf_input_remap_config.gd`
-- `addons/gf/extensions/interaction/gf_interaction_sensor.gd`
-- `addons/gf/editor/gf_scene_signal_audit.gd`
-- `tests/gf_core/**`
-- `docs/wiki/08. 实用工具箱 (Utility Toolkit).md`
-- `docs/wiki/12. 能力组件 (Capabilities).md`
-
----
-
-## [1.29.0] - 2026-05-08
-
-**版本概述**：增强纯代码状态机与节点状态机的通用性，补齐分层状态路径、事件分发、守卫和运行时快照能力。
-
-### 🚀 新增特性 (Added)
-- `GFStateMachine` 支持通过 `parent_state_name` 注册父子状态路径，并按最近公共祖先执行分层状态切换。
-- `GFStateMachine` 新增进入/退出守卫、状态事件上抛、共享黑板、激活路径查询和调试快照。
-- `GFNodeStateMachine` / `GFNodeStateGroup` / `GFNodeState` 新增状态事件分发、处理信号和运行时状态快照。
-
-### 🔄 机制更改 (Changed)
-- `GFStateMachine.update(delta)` 默认仍只更新当前叶子状态；传入 `include_ancestors = true` 时可按 root -> leaf 顺序更新整条激活路径。
-- `GFNodeStateGroup` 的状态事件会先交给当前状态，再交给暂停栈中的状态，便于覆盖式状态把未处理事件交回下层状态。
+- `GFFlowGraph.validate_port_compatibility` 默认改为 `true`，端口值类型或 Object 类名提示不兼容时，校验和新增连接都会默认拒绝。
+- `GFStorageUtility.allow_absolute_paths` 默认改为 `false`，传入绝对路径时默认收敛到当前存档目录下的同名文件。
+- `GFStorageUtility.require_integrity_checksum` 与 `GFStorageCodec.require_integrity_checksum` 默认改为 `true`，启用完整性校验后，缺失 `_meta.checksum` 的载荷会默认读取失败。
+- `GFStorageUtility` 与 `GFStorageCodec` 默认关闭旧版纯 JSON 回退；配置混淆、压缩或 Binary 后，解码失败不会再自动读取未混淆 JSON 原始 bytes。
+- `GFStorageUtility.normalize_json_numbers` 与 `GFStorageCodec.normalize_json_numbers` 默认改为 `false`，JSON 读取默认保留解析出的数字类型。
+- `gf/project/fail_on_installer_error` 默认改为 `true`，项目级 Installer 路径为空、脚本无法加载或未继承 `GFInstaller` 时会默认中断架构初始化。
+- `BindableProperty` 重命名为 `GFBindableProperty`，文件从 `addons/gf/core/bindable_property.gd` 改为 `addons/gf/core/gf_bindable_property.gd`。
+- `TypeEventSystem` 重命名为 `GFTypeEventSystem`，文件从 `addons/gf/core/type_event_system.gd` 改为 `addons/gf/core/gf_type_event_system.gd`。
+- `GFTypeEventSystem.max_dispatch_depth` 默认改为 `64`，递归事件派发链会默认启用嵌套深度保护。
+- `GFNetworkMessageValidator.max_packet_size` 默认改为 `64 KiB`，网络消息默认启用全局包体上限。
+- `GFNetworkUtility` 入站通道匹配不再读取业务 `payload.channel_id` 字段；通道应写入 `GFNetworkMessage.channel_id` 元信息，或使用与 `message_type` 同名的通道。
+- `GFNodeStateMachine.start_mode` 默认改为 `AFTER_HOST_READY`，初始状态默认等待宿主节点 `_ready()` 完成后再进入。
+- `GFCapability`、`GFNodeCapability`、`GFNode2DCapability`、`GFNode3DCapability` 与 `GFControlCapability` 的默认依赖移除策略改为 `REMOVE_AUTO_DEPENDENCIES`，主能力移除后会清理仅由它自动补齐且未被显式添加的依赖能力。
+- `GFSeedUtility.set_full_state()` 只接收 `get_full_state()` 产生的完整状态字典，不再把整数主 RNG 状态作为完整状态入口。
+- `GFBuff` 应用和移除修饰器时只使用 `GFModifier.attribute_id` 查找目标属性，不再把 `source_id` 当作目标属性回退。
 
 ### 🐛 Bug 修复 (Fixed)
-- `GFCapabilityUtility.get_capability()` 会在查询时同步扫描 receiver 直属 GF 能力容器，修复旧场景或 Inspector 创建的 `GFCapabilityContainer2D` / `3D` / `Control` 仅保留容器标记或命名时，子能力在 receiver `_ready()` 中无法查询的问题。
+- 修复 `GFStorageCodec` JSON checksum 在不同 Godot JSON 数字解析结果下可能把合法载荷误判为损坏的问题；checksum 输入会稳定规范化整数字面量，但不会改变 `decode()` 返回的数据类型。
+- 修复配置混淆密钥读取旧版纯 JSON 时，非法 base64 文本可能触发 Godot 引擎错误并污染测试结果的问题。
+
+### ⚠️ 废弃与移除 (Deprecated/Removed)
+- 移除 `GFModifier.source_tag` 旧字段别名。
+- 移除 `GFBuff` 对空 `attribute_id` 的 `source_id` 兼容回退。
+- 移除无 `GF` 前缀的公开类名 `BindableProperty` 与 `TypeEventSystem`。
 
 ### 🔌 API 变动说明 (API Changes)
-- `GFStateMachine.add_state(state_name, state, parent_state_name = &"")` 新增可选父状态参数，旧二参调用保持兼容。
-- 新增 `GFStateMachine.transition_blocked`、`state_event_handled`、`blackboard`、`set_state_parent()`、`dispatch_state_event()`、`get_state()`、`get_current_state()`、`has_state()`、`get_state_names()`、`get_parent_state_name()`、`get_active_state_path()`、`is_in_state()`、`get_blackboard()` 与 `get_state_snapshot()`。
-- `GFStateMachine.update(delta, include_ancestors = false)` 新增可选参数，旧一参调用保持兼容。
-- `GFState.setup(machine, state_name = &"")` 新增可选注册名参数；新增 `get_state_name()`、`can_enter()`、`can_exit()`、`handle_state_event()`、`dispatch_state_event()`、`get_parent_state_name()`、`is_in_state()` 与 `get_blackboard()`。
-- 新增 `GFNodeState.handle_state_event()` 与 `_handle_state_event()`。
-- 新增 `GFNodeStateGroup.state_event_handled`、`dispatch_state_event()` 与 `get_state_snapshot()`。
-- 新增 `GFNodeStateMachine.state_event_handled`、`dispatch_state_event()` 与 `get_state_snapshot()`。
+- 旧代码中的 `BindableProperty` 需要改为 `GFBindableProperty`；旧文件路径 `res://addons/gf/core/bindable_property.gd` 需要改为 `res://addons/gf/core/gf_bindable_property.gd`。
+- 旧代码中的 `TypeEventSystem` 需要改为 `GFTypeEventSystem`；旧文件路径 `res://addons/gf/core/type_event_system.gd` 需要改为 `res://addons/gf/core/gf_type_event_system.gd`。
+- 旧代码中的 `modifier.source_tag = &"ATK"` 需要改为 `modifier.attribute_id = &"ATK"`；若该修饰器还需要按来源移除，应额外设置 `modifier.source_id`。
+- 旧资源若依赖不兼容 FlowGraph 端口连接，需要显式把 `validate_port_compatibility` 设为 `false` 作为过渡，或修正端口类型。
+- 可信编辑器工具若确实需要读写绝对路径，需要显式设置 `GFStorageUtility.allow_absolute_paths = true`。
+- 旧存档若已经启用完整性校验但历史文件没有 `_meta.checksum`，迁移脚本需要临时设置 `require_integrity_checksum = false`，读取后再按新设置写回。
+- 旧存档若依赖“配置混淆、压缩或 Binary 失败后仍按纯 JSON 读取”的回退，需要临时设置 `allow_legacy_plain_json_fallback = true`，读取后再按新 codec 设置写回。
+- 旧存档若依赖 JSON 读取时把 `1.0` 归一为 `1`，需要临时设置 `normalize_json_numbers = true`，迁移后按新默认保留 JSON 数字类型。
+- 旧项目若暂时需要跳过无效项目级 Installer，需要显式把 `Project Settings > gf/project/fail_on_installer_error` 设为 `false`。
+- 旧项目若刻意依赖无限递归事件链，需要显式设置 `GFTypeEventSystem.max_dispatch_depth = 0`，或通过 `Gf.configure_event_debugging(0, ...)` 关闭保护。
+- 旧项目若需要发送超过 `64 KiB` 的网络消息，需要显式调大 `GFNetworkMessageValidator.max_packet_size`，或设为 `0` 关闭全局包体上限。
+- 旧代码若把通道标识放在业务 `payload["channel_id"]` 中，需要改为设置 `GFNetworkMessage.channel_id`，或统一使用 `send_message_on_channel()`。
+- 旧项目若依赖 `GFNodeStateMachine` 在宿主 `_ready()` 前进入初始状态，需要显式设置 `start_mode = GFNodeStateMachine.StartMode.ON_READY`。
+- 旧能力若依赖“移除主能力后自动补齐的依赖能力继续保留”，需要重写 `get_dependency_removal_policy()` 并返回 `GFCapabilityUtility.DependencyRemovalPolicy.KEEP_DEPENDENCIES`。
+- 旧代码若调用 `set_full_state(rng_state_int)`，需要改为 `set_state(rng_state_int)`；完整回放状态应传入 `get_full_state()` 返回的字典。
+- 新增 `GFStorageUtility.allow_legacy_plain_json_fallback`、`GFStorageCodec.allow_legacy_plain_json_fallback`、`GFTypeEventSystem.DEFAULT_MAX_DISPATCH_DEPTH` 和 `GFNetworkMessageValidator.DEFAULT_MAX_PACKET_SIZE`。
 
 ### 📘 升级指南 (Migration Guide)
-- 旧状态机代码无需迁移；平铺状态注册和 `update(delta)` 的默认行为保持不变。
-- 需要真正分层语义时，为子状态注册 `parent_state_name`，并把跨多个子状态共享的逻辑放入父状态的 `enter()` / `exit()` / `handle_state_event()`。
-- 节点状态事件只负责分发和处理结果，不规定输入、动画、权限或业务效果；这些仍应由项目层状态脚本决定。
+- 全局搜索 `BindableProperty` 和 `TypeEventSystem`，分别替换为 `GFBindableProperty` 和 `GFTypeEventSystem`；同时更新任何手写 preload 路径。
+- 扫描项目中 `source_tag` 的使用，改成 `attribute_id`；不要再把 `source_id` 作为目标属性名。
+- 对已有 FlowGraph 资源运行 `validate_graph()`，修复 `incompatible_connection_ports` 报告；短期迁移可关闭单个资源的 `validate_port_compatibility`。
+- 审查所有传给 `GFStorageUtility` 的路径。运行时和用户输入路径应保持默认拒绝绝对路径；只有受信任的编辑器工具链才启用绝对路径。
+- 启用 `use_integrity_checksum` 的项目应检查旧存档是否都包含 `_meta.checksum`；缺失时先用 `require_integrity_checksum = false` 做一次迁移写回，再恢复默认严格读取。
+- 如果旧项目曾把未混淆 JSON 文件交给已配置混淆密钥、压缩或 Binary 的存档工具读取，迁移时先打开 `allow_legacy_plain_json_fallback`，读出后立即用当前 codec 重新保存。
+- 如果旧逻辑区分 `int` 和 `float`，检查 JSON 存档中 `1.0` 这类值；迁移阶段可打开 `normalize_json_numbers` 保持旧行为。
+- 检查 `Project Settings > gf/project/installers`。修复空路径、加载失败或未继承 `GFInstaller` 的脚本；只在迁移期临时关闭 `gf/project/fail_on_installer_error`。
+- 检查会在事件回调中再次派发事件的逻辑。正常业务链应不受 `64` 层限制影响；确实需要更深或无限制时，显式调整 `max_dispatch_depth`。
+- 检查网络同步、存档同步或调试快照消息大小。超过 `64 KiB` 的消息应拆分、压缩、走专用通道，或显式调整校验器上限。
+- 检查自定义网络后端或协议适配层。逻辑通道应通过消息元信息传递，不再塞进业务 payload 字段。
+- 检查场景中的 `GFNodeStateMachine`。依赖旧 `_ready()` 顺序的状态机显式设为 `ON_READY`；依赖宿主初始化完成的状态机可使用新的默认值。
+- 检查带 `get_required_capabilities()` 的能力。若依赖能力本身承载长期状态，应在项目中显式添加该依赖，或让主能力返回 `KEEP_DEPENDENCIES`。
+- 检查随机回放或存档代码。保存完整随机状态时使用 `get_full_state()`，只保存主 RNG 整数状态时使用 `get_state()` / `set_state()`。
 
 ### 📁 核心受影响文件 (Affected Files)
-- `addons/gf/extensions/state_machine/gf_state_machine.gd`
-- `addons/gf/extensions/state_machine/gf_state.gd`
-- `addons/gf/extensions/state_machine/gf_node_state_machine.gd`
-- `addons/gf/extensions/state_machine/gf_node_state_group.gd`
-- `addons/gf/extensions/state_machine/gf_node_state.gd`
-- `tests/gf_core/test_gf_state_machine.gd`
-- `tests/gf_core/test_gf_node_state_machine.gd`
-- `docs/wiki/07. 高级扩展 (Advanced Extensions).md`
-
----
-
-## [1.28.0] - 2026-05-08
-
-**版本概述**：新增构建信息、交互收发、FlowGraph 视图模型与 3D 力场抽象，并增强场景切换参数、历史与过渡时长控制。
-
-### 🚀 新增特性 (Added)
-- 新增 `GFBuildInfo` 与 `GFBuildInfoUtility`，用于统一采集项目版本、GF 版本、构建号、提交号、分支、构建时间、Godot 版本、平台和自定义构建元数据。
-- 新增 `GFInteractionSensor` 与 `GFInteractionReceiver`，提供通用交互上下文发送、接收、交互 ID 过滤、自定义校验和统一结果报告。
-- 新增 `GFFlowGraphEditorModel`，把流程图节点、端口索引、连接端口索引、分组和校验结果整理为项目 GraphEdit 或调试面板可消费的视图模型。
-- 新增 `GFGravityField3D` 与 `GFGravityProbe3D`，提供通用 3D 加速度场、衰减采样和上下方向计算。
-
-### 🔄 机制更改 (Changed)
-- `GFSceneUtility` 支持切换参数、场景历史、返回上一场景和 loading scene 最短显示时长；`GFSceneTransitionConfig` 可资源化携带 `params` 与 `minimum_duration_seconds`。
-- `GFDiagnosticsUtility.collect_snapshot()` 新增 `build` 字段，并会把已注册 `GFBuildInfoUtility` 的调试快照聚合到 `tools.build_info`。
-
-### 🐛 Bug 修复 (Fixed)
-- 修复已摆放在 `GFCapabilityContainer2D` / `GFCapabilityContainer3D` / `GFCapabilityContainerControl` 下的子能力，在容器进树同步注册时可能被误判为需要迁移到新容器，导致能力无法立即查询或触发 Godot children setup 阶段 `add_child()` 报错的问题。
-- 修复能力容器随 receiver 退出树时，注销子能力可能在 busy parent 上 `remove_child()` 的边界问题。
-
-### 🔌 API 变动说明 (API Changes)
-- 新增 `GFSceneTransitionConfig.params: Dictionary`。
-- 新增 `GFSceneTransitionConfig.minimum_duration_seconds: float`。
-- `GFSceneUtility.load_scene_async(path, loading_scene_path = "", params = {}, minimum_duration_seconds = -1.0)` 新增可选参数，旧的二参调用保持兼容。
-- 新增 `GFSceneUtility.default_transition_minimum_seconds: float`、`max_scene_history: int`、`get_current_scene_params()`、`get_scene_history()`、`clear_scene_history()`、`pop_scene_history()` 与 `load_previous_scene()`。
-- `GFDiagnosticsUtility.collect_snapshot()` 返回值新增 `build` 字段。
-
-### 📘 升级指南 (Migration Guide)
-- 旧项目无需迁移；新增 API 均为向后兼容。需要传递入口参数时优先使用 `params`，不要把项目业务字段写进框架子类。
-- `GFBuildInfoUtility` 需要项目主动注册才会保存稳定副本；未注册时诊断快照会即时采集当前环境信息。
-- `GFInteractionSensor` / `GFInteractionReceiver` 只处理上下文和报告，碰撞范围、输入触发、冷却、权限和效果结算仍由项目层实现。
-
-### 📁 核心受影响文件 (Affected Files)
-- `addons/gf/utilities/gf_build_info.gd`
-- `addons/gf/utilities/gf_build_info_utility.gd`
-- `addons/gf/utilities/gf_scene_utility.gd`
-- `addons/gf/utilities/gf_scene_transition_config.gd`
-- `addons/gf/utilities/gf_diagnostics_utility.gd`
+- `addons/gf/core/gf.gd`
+- `addons/gf/core/gf_architecture.gd`
+- `addons/gf/core/gf_bindable_property.gd`
+- `addons/gf/core/gf_computed_property.gd`
+- `addons/gf/core/gf_reactive_effect.gd`
+- `addons/gf/core/gf_read_only_bindable_property.gd`
+- `addons/gf/core/gf_type_event_system.gd`
+- `addons/gf/base/gf_model.gd`
+- `addons/gf/base/gf_system.gd`
+- `addons/gf/base/gf_utility.gd`
+- `addons/gf/plugin.gd`
+- `addons/gf/extensions/capability/gf_capability.gd`
+- `addons/gf/extensions/capability/gf_node_capability.gd`
+- `addons/gf/extensions/capability/gf_node_2d_capability.gd`
+- `addons/gf/extensions/capability/gf_node_3d_capability.gd`
+- `addons/gf/extensions/capability/gf_control_capability.gd`
 - `addons/gf/extensions/capability/gf_capability_utility.gd`
-- `addons/gf/extensions/interaction/gf_interaction_sensor.gd`
-- `addons/gf/extensions/interaction/gf_interaction_receiver.gd`
-- `addons/gf/extensions/flow/gf_flow_graph_editor_model.gd`
-- `addons/gf/extensions/physics/gf_gravity_field_3d.gd`
-- `addons/gf/extensions/physics/gf_gravity_probe_3d.gd`
-- `tests/gf_core/**`
+- `addons/gf/extensions/flow/gf_flow_graph.gd`
+- `addons/gf/extensions/network/gf_network_message.gd`
+- `addons/gf/extensions/network/gf_network_utility.gd`
+- `addons/gf/extensions/network/gf_network_message_validator.gd`
+- `addons/gf/extensions/state_machine/gf_node_state_machine.gd`
+- `addons/gf/input/gf_input_binding.gd`
+- `addons/gf/utilities/gf_storage_codec.gd`
+- `addons/gf/utilities/gf_storage_utility.gd`
+- `addons/gf/utilities/gf_seed_utility.gd`
+- `addons/gf/extensions/combat/gf_modifier.gd`
+- `addons/gf/extensions/combat/gf_buff.gd`
+- `tests/gf_core/test_gf_singleton.gd`
+- `tests/gf_core/test_gf_bindable_property.gd`
+- `tests/gf_core/test_gf_type_event_system.gd`
+- `tests/gf_core/test_gf_node_state_machine.gd`
+- `tests/gf_core/test_gf_network_extension.gd`
+- `tests/gf_core/test_gf_storage_codec.gd`
+- `tests/gf_core/test_gf_flow_graph.gd`
+- `tests/gf_core/test_gf_storage_utility.gd`
+- `tests/gf_core/test_gf_combat_extension.gd`
+- `tests/gf_core/test_gf_capability_utility.gd`
+- `README.md`
+- `docs/wiki/01. 架构概览 (Architecture).md`
+- `docs/wiki/02. 生命周期与初始化 (Lifecycle).md`
+- `docs/wiki/03. 更新机制 (Update Loop).md`
+- `docs/wiki/04. 事件系统 (Event System).md`
+- `docs/wiki/05. 数据绑定 (Data Binding).md`
 - `docs/wiki/07. 高级扩展 (Advanced Extensions).md`
 - `docs/wiki/08. 实用工具箱 (Utility Toolkit).md`
+- `docs/wiki/09. 最佳实践 (Best Practices).md`
+- `docs/wiki/10. 战斗扩展 (Combat Extension).md`
 - `docs/wiki/12. 能力组件 (Capabilities).md`
 
 ---
+
+## [1.34.0] - 2026-05-09
+
+**版本概述**：新增一组通用运行时准备、诊断报告、输入图标、网络同步原语和 FlowGraph 编辑器元数据能力，保持 GF 1.x 兼容。
+
+### 🚀 新增特性 (Added)
+- 新增 `GFRenderWarmupManifest` 与 `GFRenderWarmupUtility`，支持按清单或节点树收集渲染资源，并按帧预算预热 Mesh、Material、Texture、Shader 等通用资源。
+- 新增 `GFSupportReportUtility`，支持聚合用户描述、构建信息、诊断快照、日志和项目自定义分区，并导出 JSON、写入文件或交给项目回调提交。
+- 新增 `GFInputIconAtlasProvider`，通过显式路径、纹理映射或路径模板把输入事件解析为项目自有图标资源。
+- 新增 `GFFixedTickClock`、`GFNetworkSnapshot` 与 `GFNetworkHistoryBuffer`，提供固定 tick、状态快照、浅层 delta 和有限历史缓冲原语。
+- 新增 `GFScriptTypeUtility` 与 `GFDecimalStringUtility`，将脚本继承判断和小数字符串规则收敛为可复用 Foundation API。
+
+### 🔄 机制更改 (Changed)
+- `GFFlowPort` 新增编辑器颜色、类型提示、类名提示和语义标签字段，并提供端口兼容性报告。
+- `GFFlowGraph` 新增可选 `validate_port_compatibility` 校验和连接兼容性查询；默认关闭，旧资源行为保持兼容。
+- 编辑器索引、访问器生成、能力系统、资源表过滤和插件诊断改为复用 `GFScriptTypeUtility`；数字格式化、大数和定点数解析改为复用 `GFDecimalStringUtility`。
+- FlowGraph 字典校验报告改为复用 `GFValidationUtility.finalize_report()`，异步 Signal 等待清理改为复用内部支持脚本，返回字段与等待语义保持兼容。
+- `GFRenderWarmupManifest` 与 `GFRenderWarmupUtility` 共用同一套预热条目规范化规则，避免清单描述与队列处理出现分叉。
+- `GFNetworkSnapshot` 差量删除列表保留原始 key 类型，避免非字符串状态键在浅层 delta 中丢失类型。
+
+### 🐛 Bug 修复 (Fixed)
+- 加固输入图标、渲染预热和支持报告中的 Variant 到文本转换，避免非字符串配置值触发 Godot `String` 构造错误。
+
+### 🔌 API 变动说明 (API Changes)
+- 新增 API 均为向后兼容；未移除、重命名或改变现有公开类、信号、导出变量与公共方法签名。
+- `GFRenderWarmupUtility` 与 `GFSupportReportUtility` 是可注册 Utility；网络同步原语为独立 `RefCounted`，不需要注册到架构。
+- `GFRenderWarmupManifest` 新增静态方法 `normalize_entry(entry)`；`GFScriptTypeUtility` 与 `GFDecimalStringUtility` 是 Foundation API，不需要注册到架构。
+
+### 📘 升级指南 (Migration Guide)
+- 旧项目无需迁移。需要更严格 FlowGraph 端口检查时，显式开启 `validate_port_compatibility`。
+- 输入图标、支持报告提交和网络同步策略仍由项目层配置；GF 只提供通用抽象和数据结构。
+- 项目层若已有同类脚本继承判断、小数字符串格式化或预热条目清洗辅助，可逐步替换为新的 Foundation / Manifest API。
+
+### 📁 核心受影响文件 (Affected Files)
+- `addons/gf/utilities/gf_render_warmup_manifest.gd`
+- `addons/gf/utilities/gf_render_warmup_utility.gd`
+- `addons/gf/utilities/gf_support_report_utility.gd`
+- `addons/gf/input/gf_input_icon_atlas_provider.gd`
+- `addons/gf/extensions/network/gf_fixed_tick_clock.gd`
+- `addons/gf/extensions/network/gf_network_snapshot.gd`
+- `addons/gf/extensions/network/gf_network_history_buffer.gd`
+- `addons/gf/extensions/flow/gf_flow_port.gd`
+- `addons/gf/extensions/flow/gf_flow_graph.gd`
+- `addons/gf/foundation/reflection/gf_script_type_utility.gd`
+- `addons/gf/foundation/formatting/gf_decimal_string_utility.gd`
+- `addons/gf/extensions/common/gf_async_wait_support.gd`
+- `tests/gf_core/**`
+- `docs/wiki/11. 基础层 (Foundation Layer).md`
+- `docs/wiki/07. 高级扩展 (Advanced Extensions).md`
+- `docs/wiki/08. 实用工具箱 (Utility Toolkit).md`
+
+---
+
+## [1.33.0] - 2026-05-09
+
+**版本概述**：收敛框架内部重复辅助逻辑，新增通用 Variant Foundation 工具，并保持 GF 1.x 公开行为兼容。
+
+### 🚀 新增特性 (Added)
+- 新增 `GFVariantUtility`，提供 Dictionary/Array 深拷贝、递归默认值合并以及 Vector2/Vector3/Color 与数组之间的 JSON 友好转换。
+
+### 🔄 机制更改 (Changed)
+- Combat Hit/HurtBox、Interaction Sensor/Receiver、节点序列化器和基础依赖作用域改为复用内部 support 脚本，减少 2D/3D、收发桥接与基类重复实现，公开 API 与行为保持不变。
+- 节点序列化器的通用字段采集与应用改为规格表驱动，保留现有存档 payload 字段和应用顺序语义。
+- 校验、存储、导表字段、设置定义、输入重映射和交互/命中上下文的集合复制逻辑改为复用 `GFVariantUtility`。
+
+### 🔌 API 变动说明 (API Changes)
+- 新增 `GFVariantUtility` 为向后兼容的 Foundation API，不需要注册到 `Gf.register_utility()`。
+- 未移除、重命名或改变现有公开类、信号、导出变量与公共方法签名。
+
+### 📘 升级指南 (Migration Guide)
+- 旧项目无需迁移。项目层若已有相同的 Dictionary/Array 深拷贝或 Vector/Color 数组转换辅助，可逐步替换为 `GFVariantUtility`。
+- `GFVariantUtility.duplicate_variant()` 不会序列化 `Object` / `Resource` 引用；需要持久化对象时仍应由项目层转换为纯数据。
+
+### 📁 核心受影响文件 (Affected Files)
+- `addons/gf/foundation/variant/gf_variant_utility.gd`
+- `addons/gf/base/gf_dependency_scope_support.gd`
+- `addons/gf/base/gf_model.gd`
+- `addons/gf/base/gf_system.gd`
+- `addons/gf/base/gf_utility.gd`
+- `addons/gf/base/gf_command.gd`
+- `addons/gf/base/gf_query.gd`
+- `addons/gf/extensions/common/**`
+- `addons/gf/extensions/combat/**`
+- `addons/gf/extensions/save/**`
+- `addons/gf/extensions/interaction/**`
+- `addons/gf/foundation/validation/**`
+- `addons/gf/utilities/gf_storage_utility.gd`
+- `addons/gf/utilities/gf_config_table_column.gd`
+- `addons/gf/utilities/gf_setting_definition.gd`
+- `addons/gf/input/**`
+- `tests/gf_core/test_gf_variant_utility.gd`
+- `docs/wiki/11. 基础层 (Foundation Layer).md`
+
+---
+
+## [1.32.0] - 2026-05-09
+
+**版本概述**：补齐一组通用框架能力：槽位库存、反馈采样、任务消费、音频集合挂载、输入文本、构建导出、信号图索引、音频播放句柄、场景命中桥接和校验报告基础件，保持 1.x 兼容。
+
+### 🚀 新增特性 (Added)
+- 新增 `GFInventoryItemDefinition`、`GFInventoryItemRegistry`、`GFInventoryStack`、`GFInventoryOperationResult` 与 `GFSlotInventoryModel`，提供可选槽位库存、堆叠容量、实例数据兼容、移动/交换和序列化能力。
+- 新增 `GFShakePreset`、`GFShakeUtility`、`GFShakeAction`、`GFShakeReceiver2D` 与 `GFShakeReceiver3D`，提供资源化反馈采样、命名 channel 播放、动作队列入口和 2D/3D 节点接收器。
+- 新增 `GFJobWorker`，可作为场景节点按批次消费 `GFJobQueueUtility` 队列。
+- 新增 `GFAudioBankMounter`，支持场景生命周期自动注册、恢复或卸载 `GFAudioBank`。
+- 新增 `GFInputDeviceTextProvider`，为 Joypad 输入提供通用方位文本和 options 覆盖。
+- 新增 `GFBuildInfoExportPlugin`，提供可选导出时 Git 构建元数据写入入口。
+- 新增 `GFAudioEmitterHandle` 与 `GFAudioUtility` 的 SFX/空间音效 handle 播放方法，用于主动停止、淡出、owner 绑定释放和读取本次播放状态；空间音效播放入口新增可选声源跟随。
+- 新增 `GFCombatHitContext`、`GFHitBox2D`、`GFHitBox3D`、`GFHurtBox2D` 与 `GFHurtBox3D`，提供通用 2D/3D 命中上下文收发桥接。
+- 新增 `GFValidationIssue`、`GFValidationReport` 与 `GFValidationUtility`，提供通用校验问题、报告聚合、摘要统计和字典报告兼容辅助。
+- `GFSceneSignalAudit` 新增运行时节点 DTO 与 `index_signal_graph()`，便于项目调试 UI 构建信号图索引。
+- `GFSceneUtility` 新增 loading scene 错误回调方法名 `loading_screen_error_method`，默认调用 `show_error(message)`。
+
+### 🔄 机制更改 (Changed)
+- `GFInputFormatter` 的 Joypad 默认文本从泛化编号升级为通用方位/轴文本；项目仍可通过 provider 或 options 覆盖。
+- GF 编辑器插件新增构建信息导出设置项，默认关闭自动写入，避免改变现有导出流程。
+- `GFCapabilityRecipe.validate_recipe()` 改为通过通用校验报告基础件生成结果，保留原有字典字段并补齐空报告摘要。
+- `GFSaveGraphUtility` 的诊断报告统计与下一步建议改为复用通用字典报告辅助，返回字段保持兼容。
+- `GFGridMath` 连线访问状态、`GFGridOccupancy` 格子索引和 `GFSpatialHash3D` 空间桶索引改用坐标值 key，减少高频查询中的临时字符串分配，公开 API 保持不变。
+- `GFTypeEventSystem` 类型派发缓存改为按受影响脚本类型局部失效，并缓存脚本继承链查询，降低动态监听注册/注销后的派发抖动。
+
+### 🔌 API 变动说明 (API Changes)
+- 新增 API 均为向后兼容；现有轻量 `GFInventoryModel`、`GFJobQueueUtility`、`GFAudioUtility`、`GFInputFormatter`、`GFCombatSystem`、`GFSceneUtility` 和字典式校验报告调用保持有效。
+- `GFValidationIssue`、`GFValidationReport` 与 `GFValidationUtility` 是新增 Foundation API，不需要注册到 `Gf.register_utility()`。
+- `GFAudioEmitterHandle` 新增 `bind_to_owner()`、`unbind_owner()`，调试快照新增 `owner_valid` 字段。
+- `GFAudioUtility` 新增 `play_sfx_handle()`、`play_sfx_clip_handle()`、`play_sfx_from_bank_handle()`、`play_sfx_event_handle()`、`play_sfx_clip_2d_handle()`、`play_sfx_clip_3d_handle()`、`play_sfx_event_2d_handle()`、`play_sfx_event_3d_handle()` 与 `get_ambient_handle()`；2D/3D 空间 SFX 播放方法新增可选 `follow_source` 参数，默认 `false` 保持旧行为。
+- `GFSceneSignalAudit.build_signal_graph()` 返回字典新增 `nodes` 字段。
+- `GFSceneUtility` 新增公开变量 `loading_screen_error_method`。
+
+### 📘 升级指南 (Migration Guide)
+- 旧项目无需迁移。需要格子背包时新增 `GFSlotInventoryModel`，不要替换已有计数型 `GFInventoryModel`。
+- 反馈采样只输出通用偏移；项目应自行决定目标节点、相机、UI 或 shader 的应用方式。
+- 音频 handle 只控制本次播放器，旧的 fire-and-forget 播放方法无需迁移；空间 SFX 默认仍是当前位置一次性播放，只有显式传入 `follow_source = true` 时才跟随声源节点。
+- Hit/HurtBox 只传递 `GFCombatHitContext` 和报告；项目仍应在业务层决定伤害、治疗、阵营、无敌帧或表现反馈。
+- 自动构建元数据默认关闭；需要导出时写入 Git 字段时，在 Project Settings 中启用 `gf/build/export/write_git_metadata`。
+
+### 📁 核心受影响文件 (Affected Files)
+- `addons/gf/extensions/domain/**`
+- `addons/gf/extensions/feedback/**`
+- `addons/gf/extensions/combat/**`
+- `addons/gf/foundation/validation/**`
+- `addons/gf/foundation/math/gf_grid_math.gd`
+- `addons/gf/foundation/math/gf_grid_occupancy.gd`
+- `addons/gf/foundation/math/gf_spatial_hash_3d.gd`
+- `addons/gf/core/gf_type_event_system.gd`
+- `addons/gf/extensions/capability/gf_capability_recipe.gd`
+- `addons/gf/extensions/save/gf_save_graph_utility.gd`
+- `addons/gf/utilities/gf_audio_emitter_handle.gd`
+- `addons/gf/utilities/gf_job_worker.gd`
+- `addons/gf/utilities/gf_audio_bank_mounter.gd`
+- `addons/gf/input/gf_input_device_text_provider.gd`
+- `addons/gf/editor/gf_build_info_export_plugin.gd`
+- `addons/gf/editor/gf_scene_signal_audit.gd`
+- `addons/gf/utilities/gf_scene_utility.gd`
+- `tests/gf_core/**`
+- `docs/wiki/**`
